@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in - Silver Moon Auto</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt=""><span id="brand-name">Silver Moon Auto</span></a>
+    <nav id="nav" aria-label="Main"></nav>
+  </div>
+</header>
+<main>
+  <div class="auth-wrap">
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-login" aria-selected="true">Log in</button>
+        <button class="tab" role="tab" id="tab-register" aria-selected="false">Create account</button>
+      </div>
+      <div id="msg" class="hidden" role="alert"></div>
+
+      <form id="login-form">
+        <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+        <button class="btn" type="submit">Log in</button>
+      </form>
+
+      <form id="register-form" class="hidden">
+        <div class="field"><label for="r-name">Full name</label><input id="r-name" autocomplete="name" maxlength="80" required></div>
+        <div class="field"><label for="r-email">Email</label><input id="r-email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="r-phone">Phone (optional)</label><input id="r-phone" type="tel" autocomplete="tel" maxlength="30"></div>
+        <div class="field"><label for="r-pass">Password (8+ characters)</label><input id="r-pass" type="password" autocomplete="new-password" minlength="8" required></div>
+        <button class="btn" type="submit">Create account</button>
+      </form>
+    </div>
+  </div>
+</main>
+<footer><div class="container" id="footer-text"></div></footer>
+<script type="module" src="/js/login.js"></script>
+</body>
+</html>

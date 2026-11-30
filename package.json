@@ -1,0 +1,19 @@
+{
+  "name": "silver-moon-auto",
+  "version": "1.0.0",
+  "description": "Silver Moon Auto - customer accounts and appointment booking",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "nodemailer": "^10.6.2"
+  }
+}

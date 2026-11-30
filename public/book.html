@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book an appointment - Silver Moon Auto</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt=""><span id="brand-name">Silver Moon Auto</span></a>
+    <nav id="nav" aria-label="Main"></nav>
+  </div>
+</header>
+<main class="container">
+  <div id="msg" class="hidden" role="alert"></div>
+  <div class="book-layout">
+    <section class="card" aria-label="Choose a date and time">
+      <h2>1. Pick a day</h2>
+      <div class="cal-head">
+        <button class="btn secondary small" id="prev" aria-label="Previous month">&larr;</button>
+        <h3 id="month-label"></h3>
+        <button class="btn secondary small" id="next" aria-label="Next month">&rarr;</button>
+      </div>
+      <div class="cal-grid" id="cal"></div>
+      <p class="muted small">Highlighted days have openings. Times are shop local time (<span id="tz"></span>).</p>
+
+      <div id="slot-area" class="hidden">
+        <h2>2. Pick a time</h2>
+        <p id="slot-day" class="muted"></p>
+        <div class="slots" id="slots"></div>
+      </div>
+    </section>
+
+    <section class="stack">
+      <form class="card hidden" id="details" aria-label="Appointment details">
+        <h2>3. Your details</h2>
+        <p id="summary" class="when"></p>
+        <div class="field"><label for="service">Service</label><select id="service" required></select></div>
+        <div class="field"><label for="vehicle">Vehicle (year, make, model)</label><input id="vehicle" maxlength="120" placeholder="e.g. 2016 Subaru Outback"></div>
+        <div class="field"><label for="notes">Anything we should know?</label><textarea id="notes" maxlength="1000"></textarea></div>
+        <button class="btn" type="submit" id="confirm">Confirm appointment</button>
+      </form>
+
+      <div class="card">
+        <h2>Your appointments</h2>
+        <div id="mine"><p class="muted">Loading...</p></div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer><div class="container" id="footer-text"></div></footer>
+<script type="module" src="/js/book.js"></script>
+</body>
+</html>

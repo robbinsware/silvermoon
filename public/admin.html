@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Owner dashboard - Silver Moon Auto</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt=""><span id="brand-name">Silver Moon Auto</span></a>
+    <nav id="nav" aria-label="Main"></nav>
+  </div>
+</header>
+<main class="container">
+  <h1 class="small-title">Owner dashboard</h1>
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-tab="appts" aria-selected="true">Appointments</button>
+    <button class="tab" role="tab" data-tab="hours" aria-selected="false">Weekly hours</button>
+    <button class="tab" role="tab" data-tab="off" aria-selected="false">Days off</button>
+    <button class="tab" role="tab" data-tab="shop" aria-selected="false">Shop &amp; services</button>
+  </div>
+  <div id="msg" class="hidden" role="alert"></div>
+
+  <section id="pane-appts" class="card">
+    <div class="inline">
+      <h2>Upcoming appointments</h2>
+      <label class="small check"><input type="checkbox" id="show-cancelled"> Show cancelled</label>
+    </div>
+    <div id="appt-list"></div>
+  </section>
+
+  <section id="pane-hours" class="card hidden">
+    <h2>Weekly hours</h2>
+    <p class="muted">Customers can book any open time inside these hours. Uncheck a day to close it.</p>
+    <div id="hours-rows"></div>
+    <div class="row">
+      <div class="field"><label for="slotMinutes">Appointment length (minutes)</label><input id="slotMinutes" type="number" min="15" max="480" step="5"></div>
+      <div class="field"><label for="bays">Appointments per time slot</label><input id="bays" type="number" min="1" max="20"></div>
+      <div class="field"><label for="noticeHours">Minimum notice (hours)</label><input id="noticeHours" type="number" min="0" max="720"></div>
+      <div class="field"><label for="daysAhead">How far ahead customers can book (days)</label><input id="daysAhead" type="number" min="1" max="365"></div>
+    </div>
+    <button class="btn" id="save-hours">Save hours</button>
+  </section>
+
+  <section id="pane-off" class="card hidden">
+    <h2>Days off</h2>
+    <p class="muted">Block a whole date (holiday, vacation). Existing bookings on that date are not cancelled automatically.</p>
+    <form class="inline" id="off-form">
+      <div class="field"><label for="off-date">Date</label><input id="off-date" type="date" required></div>
+      <div class="field"><label for="off-reason">Reason (optional)</label><input id="off-reason" maxlength="120"></div>
+      <button class="btn" type="submit">Block date</button>
+    </form>
+    <div id="off-list"></div>
+  </section>
+
+  <section id="pane-shop" class="card hidden">
+    <h2>Shop info</h2>
+    <div class="row">
+      <div class="field"><label for="shop-name">Shop name</label><input id="shop-name" maxlength="80"></div>
+      <div class="field"><label for="shop-tagline">Tagline</label><input id="shop-tagline" maxlength="120"></div>
+      <div class="field"><label for="shop-phone">Phone</label><input id="shop-phone" maxlength="30"></div>
+      <div class="field"><label for="shop-address">Address</label><input id="shop-address" maxlength="200"></div>
+    </div>
+    <div class="field"><label for="services-text">Services offered (one per line)</label><textarea id="services-text"></textarea></div>
+    <button class="btn" id="save-shop">Save shop info</button>
+  </section>
+</main>
+<footer><div class="container" id="footer-text"></div></footer>
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>
