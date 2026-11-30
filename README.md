@@ -33,6 +33,13 @@ To send bookings to the shop owner instead of you, change `NOTIFY_EMAIL`. To als
 
 This is a Node server with a SQLite file, so it needs a host that runs Node and has a persistent disk (Render, Railway, Fly.io, a small VPS). GitHub Pages alone cannot run it. Set the variables from `.env.example` on the host, set `NODE_ENV=production` (enables secure cookies, needs HTTPS), and point `DATA_DIR` at the persistent disk.
 
+### Railway
+
+1. New project, Deploy from GitHub repo, pick this repo.
+2. Add a Volume mounted at `/data`, and set `DATA_DIR=/data`.
+3. Set variables: `NODE_ENV=production`, `OWNER_EMAIL`, `OWNER_PASSWORD`, `NOTIFY_EMAIL`, `SHOP_TIMEZONE`, and the SMTP settings.
+4. Settings, Networking, Generate Domain.
+
 ## Layout
 
 - `server.js`: starts the server
