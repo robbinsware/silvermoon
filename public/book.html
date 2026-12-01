@@ -16,7 +16,7 @@
 </header>
 <main class="container">
   <div id="msg" class="hidden" role="alert"></div>
-  <div class="book-layout">
+  <div class="book-layout" id="booking-ui">
     <section class="card" aria-label="Choose a date and time">
       <h2>1. Pick a day</h2>
       <div class="cal-head">
@@ -34,20 +34,21 @@
       </div>
     </section>
 
-    <section class="stack">
+    <section>
       <form class="card hidden" id="details" aria-label="Appointment details">
         <h2>3. Your details</h2>
         <p id="summary" class="when"></p>
+        <div class="field"><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="80" required></div>
+        <div class="row">
+          <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" maxlength="254" required></div>
+          <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel" maxlength="30" required></div>
+        </div>
         <div class="field"><label for="service">Service</label><select id="service" required></select></div>
         <div class="field"><label for="vehicle">Vehicle (year, make, model)</label><input id="vehicle" maxlength="120" placeholder="e.g. 2016 Subaru Outback"></div>
         <div class="field"><label for="notes">Anything we should know?</label><textarea id="notes" maxlength="1000"></textarea></div>
         <button class="btn" type="submit" id="confirm">Confirm appointment</button>
+        <p class="muted small">To change or cancel, please call or email the shop.</p>
       </form>
-
-      <div class="card">
-        <h2>Your appointments</h2>
-        <div id="mine"><p class="muted">Loading...</p></div>
-      </div>
     </section>
   </div>
 </main>

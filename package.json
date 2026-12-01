@@ -1,19 +1,19 @@
 {
   "name": "silver-moon-auto",
-  "version": "1.0.0",
-  "description": "Silver Moon Auto - customer accounts and appointment booking",
+  "version": "2.0.0",
+  "description": "Silver Moon Auto - appointment booking on Firebase",
   "type": "module",
   "private": true,
-  "engines": {
-    "node": ">=22.13"
-  },
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.js",
-    "dev": "node --watch --env-file-if-exists=.env server.js",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/schedule.test.js\"",
+    "test:rules": "firebase emulators:exec --only firestore \"node --test test/rules.test.js\"",
+    "deploy": "firebase deploy",
+    "build:vendor": "esbuild vendor-src/firebase.js --bundle --minify --format=esm --outfile=public/vendor/firebase.js"
   },
-  "dependencies": {
-    "express": "^5.3.0",
-    "nodemailer": "^10.6.2"
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "latest",
+    "esbuild": "^0.28.2",
+    "firebase": "13.4.0",
+    "firebase-tools": "^15.0.0"
   }
 }

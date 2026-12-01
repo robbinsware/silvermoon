@@ -1,21 +1,6 @@
-// Shared helpers. All dynamic content is inserted with textContent / DOM nodes, never innerHTML.
-
-export async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-    credentials: 'same-origin',
-  });
-  let data = {};
-  try { data = await res.json(); } catch { /* empty body */ }
-  if (!res.ok) {
-    const err = new Error(data.error || 'Something went wrong.');
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
+// Shared helpers. Dynamic content is inserted with textContent / DOM nodes, never innerHTML.
+import { db, fb } from './fb.js';
+import { DEFAULT_SCHEDULE, DEFAULT_SHOP } from './schedule.js';
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -58,44 +43,40 @@ export function clearMessage(el) {
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** Fills the shared header/footer and returns { user, config }. */
-export async function initPage({ requireLogin = false, requireOwner = false } = {}) {
-  const [{ user }, config] = await Promise.all([api('/me'), api('/config')]);
+/** Shop info and schedule from Firestore. `schedule` is null until the owner has saved hours once. */
+export async function loadSettings() {
+  const [shopSnap, schedSnap] = await Promise.all([
+    fb.getDoc(fb.doc(db, 'settings', 'shop')),
+    fb.getDoc(fb.doc(db, 'settings', 'schedule')),
+  ]);
+  return {
+    shop: shopSnap.exists() ? { ...DEFAULT_SHOP, ...shopSnap.data() } : null,
+    schedule: schedSnap.exists() ? { ...DEFAULT_SCHEDULE, ...schedSnap.data() } : null,
+  };
+}
 
-  if ((requireLogin || requireOwner) && !user) {
-    location.replace(`/login?next=${encodeURIComponent(location.pathname)}`);
-    return new Promise(() => {});
-  }
-  if (requireOwner && user.role !== 'owner') {
-    location.replace('/book');
-    return new Promise(() => {});
-  }
+/** Fills the shared header/footer. Returns { shop, schedule } (shop falls back to defaults for display). */
+export async function initPage() {
+  let settings = { shop: null, schedule: null };
+  try { settings = await loadSettings(); } catch (err) { console.error(err); }
+  const shop = settings.shop || DEFAULT_SHOP;
 
-  document.title = document.title.replace('Silver Moon Auto', config.shop.name);
-  const brandName = $('#brand-name');
-  if (brandName) brandName.textContent = config.shop.name;
+  document.title = document.title.replace('Silver Moon Auto', shop.name);
+  const brand = $('#brand-name');
+  if (brand) brand.textContent = shop.name;
 
   const nav = $('#nav');
   if (nav) {
     nav.replaceChildren(
-      ...[
-        h('a', { href: '/' }, 'Home'),
-        h('a', { href: '/book', class: location.pathname === '/book' ? 'active' : null }, 'Book'),
-        user?.role === 'owner' && h('a', { href: '/admin', class: location.pathname === '/admin' ? 'active' : null }, 'Owner dashboard'),
-        user
-          ? h('button', {
-              class: 'btn secondary small',
-              onclick: async () => { await api('/logout', { method: 'POST' }); location.href = '/'; },
-            }, `Log out (${user.name.split(' ')[0]})`)
-          : h('a', { class: 'btn small', href: '/login' }, 'Log in'),
-      ].filter(Boolean)
+      h('a', { href: '/' }, 'Home'),
+      h('a', { href: '/book', class: location.pathname === '/book' ? 'btn small' : null }, 'Book an appointment')
     );
   }
 
   const footer = $('#footer-text');
   if (footer) {
-    const bits = [`© ${new Date().getFullYear()} ${config.shop.name}`, config.shop.address, config.shop.phone].filter(Boolean);
-    footer.textContent = bits.join(' · ');
+    const bits = [`© ${new Date().getFullYear()} ${shop.name}`, shop.address, shop.phone].filter(Boolean);
+    footer.replaceChildren(bits.join(' · '), ' · ', h('a', { href: '/admin' }, 'Owner login'));
   }
-  return { user, config };
+  return { shop, schedule: settings.schedule, configured: !!settings.schedule && !!settings.shop };
 }

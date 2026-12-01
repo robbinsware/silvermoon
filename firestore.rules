@@ -1,0 +1,91 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function nonEmpty(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+
+    function optStr(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    function docId(d) {
+      return d.date + '_' + d.time.replace(':', '') + '_' + string(d.bay);
+    }
+
+    function slotFields(d) {
+      return d.keys().hasOnly(['date', 'time', 'bay', 'createdAt'])
+        && d.keys().hasAll(['date', 'time', 'bay', 'createdAt'])
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.time is string && d.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && d.bay is int && d.bay >= 1
+        && d.bay <= get(/databases/$(database)/documents/settings/schedule).data.bays
+        && d.createdAt == request.time;
+    }
+
+    function bookingFields(d) {
+      return d.keys().hasOnly(['date', 'time', 'bay', 'name', 'email', 'phone', 'service', 'vehicle', 'notes', 'status', 'createdAt'])
+        && d.keys().hasAll(['date', 'time', 'bay', 'name', 'email', 'phone', 'service', 'status', 'createdAt'])
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.time is string && d.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && d.bay is int && d.bay >= 1
+        && nonEmpty(d.name, 80)
+        && d.email is string && d.email.size() <= 254 && d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && nonEmpty(d.phone, 30)
+        && nonEmpty(d.service, 100)
+        && d.service in get(/databases/$(database)/documents/settings/shop).data.services
+        && (!('vehicle' in d) || optStr(d.vehicle, 120))
+        && (!('notes' in d) || optStr(d.notes, 1000))
+        && d.status == 'booked'
+        && d.createdAt == request.time;
+    }
+
+    // ---------- collections ----------
+
+    // Written by hand in the Firebase console: one document per owner login, id = their Auth UID.
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Shop info, services, weekly hours: public to read, owner to edit.
+    match /settings/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /blockedDates/{date} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Public record of which times are taken (no personal details).
+    // The document ID is date_time_bay, so a second booking of the same slot
+    // is an update to an existing document and is refused.
+    match /slots/{id} {
+      allow read: if true;
+      allow create: if slotFields(request.resource.data)
+        && id == docId(request.resource.data)
+        && !exists(/databases/$(database)/documents/blockedDates/$(request.resource.data.date))
+        && existsAfter(/databases/$(database)/documents/bookings/$(id));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Customer details: customers can create one, only the owner can read or change them.
+    match /bookings/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if bookingFields(request.resource.data)
+        && id == docId(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/slots/$(id));
+    }
+  }
+}

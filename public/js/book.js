@@ -1,11 +1,21 @@
-import { $, api, clearMessage, fmtDate, fmtTime, h, initPage, showMessage } from './common.js';
+import { $, clearMessage, fmtDate, fmtTime, h, initPage, showMessage } from './common.js';
+import { db, fb } from './fb.js';
+import { addDays, availability, freeBays, shopNow, slotId } from './schedule.js';
 
-const { config } = await initPage({ requireLogin: true });
+const { shop, schedule, configured } = await initPage();
 const msg = $('#msg');
-$('#tz').textContent = config.timezone.replace('_', ' ');
-$('#service').replaceChildren(...config.services.map((s) => h('option', { value: s }, s)));
+
+if (!configured) {
+  $('#booking-ui').classList.add('hidden');
+  showMessage(msg, 'Online booking is not open yet. Please call the shop to make an appointment.', 'error');
+  await new Promise(() => {}); // stop here: nothing else on this page applies
+}
+
+$('#tz').textContent = shop.timezone.replace('_', ' ');
+$('#service').replaceChildren(...shop.services.map((s) => h('option', { value: s }, s)));
 
 let avail = null; // { days, today, maxDate }
+let taken = new Map(); // "date HH:MM" -> Set(bay)
 let month = null; // 'YYYY-MM'
 let selectedDate = null;
 let selectedTime = null;
@@ -18,11 +28,26 @@ const shiftMonth = (m, n) => {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
 };
 
+async function fetchRange(from, to) {
+  const [slots, blockedSnap] = await Promise.all([
+    fb.getDocs(fb.query(fb.collection(db, 'slots'), fb.where('date', '>=', from), fb.where('date', '<=', to))),
+    fb.getDocs(fb.collection(db, 'blockedDates')),
+  ]);
+  taken = new Map();
+  slots.forEach((d) => {
+    const s = d.data();
+    const key = `${s.date} ${s.time}`;
+    if (!taken.has(key)) taken.set(key, new Set());
+    taken.get(key).add(s.bay);
+  });
+  const blocked = new Set(blockedSnap.docs.map((d) => d.id));
+  avail = availability({ from, to, schedule, blocked, taken, timezone: shop.timezone });
+}
+
 async function loadMonth() {
   const first = `${month}-01`;
-  const last = `${shiftMonth(month, 1)}-01`;
-  const lastDay = new Date(new Date(`${last}T00:00:00Z`).getTime() - 86400_000).toISOString().slice(0, 10);
-  avail = await api(`/availability?from=${first}&to=${lastDay}`);
+  const lastDay = addDays(`${shiftMonth(month, 1)}-01`, -1);
+  await fetchRange(first, lastDay);
   renderCalendar();
 }
 
@@ -75,66 +100,72 @@ function selectTime(time, btn) {
 $('#prev').addEventListener('click', () => { month = shiftMonth(month, -1); loadMonth(); });
 $('#next').addEventListener('click', () => { month = shiftMonth(month, 1); loadMonth(); });
 
+/** Writes the public slot marker and the private booking in one atomic batch. */
+async function tryBook(bay, data) {
+  const id = slotId(data.date, data.time, bay);
+  const batch = fb.writeBatch(db);
+  batch.set(fb.doc(db, 'slots', id), { date: data.date, time: data.time, bay, createdAt: fb.serverTimestamp() });
+  batch.set(fb.doc(db, 'bookings', id), {
+    date: data.date, time: data.time, bay,
+    name: data.name, email: data.email, phone: data.phone, service: data.service,
+    vehicle: data.vehicle, notes: data.notes,
+    status: 'booked', createdAt: fb.serverTimestamp(),
+  });
+  await batch.commit();
+}
+
 $('#details').addEventListener('submit', async (e) => {
   e.preventDefault();
   clearMessage(msg);
   const btn = $('#confirm');
   btn.disabled = true;
+  const data = {
+    date: selectedDate,
+    time: selectedTime,
+    name: $('#name').value.trim(),
+    email: $('#email').value.trim(),
+    phone: $('#phone').value.trim(),
+    service: $('#service').value,
+    vehicle: $('#vehicle').value.trim(),
+    notes: $('#notes').value.trim(),
+  };
   try {
-    await api('/appointments', {
-      method: 'POST',
-      body: { date: selectedDate, time: selectedTime, service: $('#service').value, vehicle: $('#vehicle').value, notes: $('#notes').value },
-    });
-    showMessage(msg, `You're booked for ${fmtDate(selectedDate)} at ${fmtTime(selectedTime)}. We'll see you then!`, 'ok');
+    // Re-read the slot right before booking so the bay choice is current.
+    await fetchRange(data.date, data.date);
+    const bays = freeBays(data.date, data.time, schedule.bays, taken);
+    let booked = false;
+    for (const bay of bays) {
+      try { await tryBook(bay, data); booked = true; break; }
+      catch (err) { if (err.code !== 'permission-denied') throw err; }
+    }
+    if (!booked) throw Object.assign(new Error('taken'), { taken: true });
+
+    showMessage(msg, `You're booked for ${fmtDate(data.date)} at ${fmtTime(data.time)}. We'll see you then! The shop has been notified.`, 'ok');
     $('#details').reset();
     $('#details').classList.add('hidden');
     $('#slot-area').classList.add('hidden');
     selectedDate = selectedTime = null;
-    await Promise.all([loadMonth(), loadMine()]);
   } catch (err) {
-    showMessage(msg, err.message);
-    await loadMonth(); // slot may have just been taken
-    if (selectedDate && avail.days[selectedDate]) selectDate(selectedDate);
-    else { $('#slot-area').classList.add('hidden'); $('#details').classList.add('hidden'); }
+    console.error(err);
+    showMessage(
+      msg,
+      err.taken
+        ? 'Sorry, that time was just taken. Please pick another.'
+        : 'Something went wrong and your appointment was not booked. Please try again or call the shop.'
+    );
   } finally {
     btn.disabled = false;
+    await loadMonth().catch(console.error);
+    if (selectedDate && avail.days[selectedDate]) selectDate(selectedDate);
+    else { $('#slot-area').classList.add('hidden'); $('#details').classList.add('hidden'); }
   }
 });
 
-async function loadMine() {
-  const { appointments } = await api('/appointments/mine');
-  const upcoming = appointments.filter((a) => a.date >= avail.today);
-  const box = $('#mine');
-  if (!upcoming.length) {
-    box.replaceChildren(h('p', { class: 'muted' }, 'No upcoming appointments yet.'));
-    return;
-  }
-  box.replaceChildren(
-    ...upcoming.map((a) =>
-      h('div', { class: 'appt' },
-        h('div', {},
-          h('div', { class: 'when' }, `${fmtDate(a.date)} at ${fmtTime(a.time)}`),
-          h('div', { class: 'muted small' }, [a.service, a.vehicle].filter(Boolean).join(' · ')),
-          a.status !== 'booked' && h('span', { class: 'badge cancelled' }, 'Cancelled')
-        ),
-        a.status === 'booked' && h('button', {
-          class: 'btn danger small',
-          onclick: async () => {
-            if (!confirm('Cancel this appointment?')) return;
-            clearMessage(msg);
-            try {
-              await api(`/appointments/${a.id}/cancel`, { method: 'POST' });
-              await Promise.all([loadMonth(), loadMine()]);
-            } catch (err) { showMessage(msg, err.message); }
-          },
-        }, 'Cancel')
-      )
-    )
-  );
-}
-
-// Start on the current month (the availability endpoint tells us today's date in shop time).
-const first = await api('/availability');
-month = first.today.slice(0, 7);
+// Start on the current month in shop time.
+month = shopNow(shop.timezone).date.slice(0, 7);
 await loadMonth();
-await loadMine();
+// If this month has nothing left, start on the first month that does.
+while (!Object.keys(avail.days).length && month < avail.maxDate.slice(0, 7)) {
+  month = shiftMonth(month, 1);
+  await loadMonth();
+}
