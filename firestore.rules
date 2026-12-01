@@ -40,8 +40,8 @@ service cloud.firestore {
         && nonEmpty(d.name, 80)
         && d.email is string && d.email.size() <= 254 && d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
         && nonEmpty(d.phone, 30)
-        && nonEmpty(d.service, 100)
-        && d.service in get(/databases/$(database)/documents/settings/shop).data.services
+        && nonEmpty(d['service'], 100)
+        && d['service'] in get(/databases/$(database)/documents/settings/shop).data.services
         && (!('vehicle' in d) || optStr(d.vehicle, 120))
         && (!('notes' in d) || optStr(d.notes, 1000))
         && d.status == 'booked'
