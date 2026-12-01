@@ -27,9 +27,11 @@ fb.onAuthStateChanged(auth, async (user) => {
     return;
   }
   let isAdmin = false;
-  try { isAdmin = (await fb.getDoc(fb.doc(db, 'admins', user.uid))).exists(); } catch { /* treated as not admin */ }
+  let adminError = '';
+  try { isAdmin = (await fb.getDoc(fb.doc(db, 'admins', user.uid))).exists(); }
+  catch (err) { adminError = ` Database error: ${err.code || err.message}.`; console.error(err); }
   if (!isAdmin) {
-    showMessage(msg, `${user.email} is signed in but is not set up as the owner. See the README (step "Make yourself the owner").`);
+    showMessage(msg, `${user.email} is signed in but is not set up as the owner. Its User UID is ${user.uid} - the document in the "admins" collection must have exactly this ID.${adminError} See the README (step "Make yourself the owner").`);
     loginForm.classList.add('hidden');
     dash.classList.add('hidden');
     $('#signout-wrap').classList.remove('hidden');
